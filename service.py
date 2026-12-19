@@ -19,6 +19,7 @@ from typing import Any
 from weread_auth import WeReadAuthClient, WeReadAuthError, WeReadCredentials
 from article_identity import ArticleIdentityError, resolve_article_identity
 
+import fulltext
 from wechat_mp_fetcher import (
     Article,
     AuthExpiredError,
@@ -718,6 +719,7 @@ class SyncService:
         self._pending: list[int] = []
         self._queued: set[int] = set()
         self._worker: threading.Thread | None = None
+        self.fulltext = fulltext.FullText(db) if fulltext.enabled() else None
 
     def account_issue(self) -> str:
         return self.db.get_setting("account_issue")
@@ -1067,6 +1069,8 @@ class SyncService:
         if not source:
             raise FetcherError("公众号不存在")
         articles = self.db.get_articles(source.book_id, limit=source.rss_limit)
+        if self.fulltext:
+            articles = self.fulltext.visible(articles)
         title = source.name or source.book_id
         return render_rss(articles, feed_title=title, feed_link=(base_url.rstrip("/") + f"/sources/{source.id}") if base_url else "")
 

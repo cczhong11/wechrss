@@ -6,6 +6,7 @@ import secrets
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from service import AppDB
+import fulltext
 from wechat_mp_fetcher import FetcherError, load_articles
 
 
@@ -80,7 +81,7 @@ class Library:
             for member in members:
                 rules = self.db.get_filter_rules(member["id"], conn=conn)
                 articles.extend(
-                    replace(article, content_html="")
+                    article if fulltext.enabled() else replace(article, content_html="")
                     for article in load_articles(conn, member["book_id"], member["rss_limit"])
                     if self.db.matches_filter(article.title, rules)
                 )

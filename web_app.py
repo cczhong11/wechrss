@@ -411,6 +411,8 @@ class WebApp:
                 if not group:
                     return self._text(start_response, "Feed not found", "404 Not Found")
                 _, articles = self.library.group_contents(group_id)
+                if self.service.fulltext:
+                    articles = self.service.fulltext.visible(articles)
                 payload = render_rss(articles, feed_title=group["name"],
                                      feed_link=self._feed_base_url(environ) + f"/groups/{group_id}")
                 start_response("200 OK", [("Content-Type", "application/rss+xml; charset=utf-8"),
@@ -779,6 +781,7 @@ class WebApp:
                     "database": {"integrity_ok": integrity["ok"], "integrity_errors": integrity["errors"], "size_bytes": db_stats["db_size_bytes"], "sources": db_stats["sources"], "articles": db_stats["articles"]},
                     "sync_24h": sync_stats,
                     "disk": disk_info,
+                    **({"fulltext": self.service.fulltext.stats()} if self.service.fulltext else {}),
                 })
 
             if path == "/api/sources" and method == "GET":
@@ -830,6 +833,8 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     app, scheduler = build_runtime()
     scheduler.start()
+    if app.service.fulltext:
+        app.service.fulltext.start()
     print(f"WeRSS Web: http://{args.host}:{args.port}")
     if not os.getenv("ADMIN_PASSWORD") and args.host not in {"127.0.0.1", "localhost", "::1"}:
         print("[warning] ADMIN_PASSWORD 未设置；不要把无认证管理端暴露到公网。", file=sys.stderr)

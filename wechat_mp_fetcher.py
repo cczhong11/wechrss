@@ -474,7 +474,7 @@ def save_article(conn: sqlite3.Connection, article: Article) -> None:
             read_num, like_num, author, content_html, raw_json, fetched_at
         ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(review_id) DO UPDATE SET
-            title=excluded.title, summary=excluded.summary, cover_url=excluded.cover_url,
+            title=excluded.title, summary=CASE WHEN excluded.summary<>'' THEN excluded.summary ELSE articles.summary END, cover_url=excluded.cover_url,
             url=CASE
                 WHEN excluded.url='' THEN articles.url
                 WHEN ? AND articles.url<>'' THEN articles.url
