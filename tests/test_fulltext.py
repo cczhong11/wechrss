@@ -157,3 +157,22 @@ def test_feeds_and_health(tmp_path, monkeypatch, on):
         assert service.fulltext is None
         assert [len(items(p)) for p in paths] == [2, 2]
     assert (b'"fulltext"' in call_wsgi(app, "/api/health")[1]) is on
+
+
+def test_pages_show_derived_link_without_storing_it(tmp_path):
+    db = AppDB(tmp_path / "db.sqlite")
+    source = db.add_source(source_value="MP_WXS_1", name="Feed")
+    creds = CredentialStore(tmp_path / "credentials.json")
+    service = SyncService(db, creds)
+    app = WebApp(db, creds, service, Scheduler(db, service))
+    add(db, 1)
+    link = ("https://mp.weixin.qq.com/s/" + f"{1:022d}").encode()
+    detail = f"/sources/{source.id}"
+    for path in (detail, f"/articles/{rid(1)}"):
+        page = call_wsgi(app, path)[1]
+        assert link in page and "补全".encode() not in page
+    assert db.article_by_review(rid(1)).url == ""
+    with db.connect() as conn:
+        save_article(conn, Article("odd", "MP_WXS_1", "odd"))
+        conn.commit()
+    assert "补全缺失原文链接".encode() in call_wsgi(app, detail)[1]
